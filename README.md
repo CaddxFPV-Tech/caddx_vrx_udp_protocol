@@ -49,7 +49,7 @@ Typical VRX endpoints (see the troubleshooting guide for details):
 | Connection             | Server IP       | Port |
 | ---------------------- | --------------- | ---- |
 | RJ45 Ethernet          | `192.168.1.100` | 9001 |
-| USB Type-C (USB net)   | check device docs | 9001 |
+| USB Type-C (USB net)   | '192.168.3.102' | 9001 |
 
 Ensure the host is on a compatible LAN segment (commonly `192.168.1.x`) so UDP traffic can reach the VRX.
 
