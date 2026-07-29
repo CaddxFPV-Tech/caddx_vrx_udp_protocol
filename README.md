@@ -12,6 +12,7 @@ This repository also includes protocol documentation and a troubleshooting guide
 - Wireless status query (RSSI, data rate, delay, connection state)
 - Power index set / get
 - Interactive keyboard control (Windows console)
+- MSP v1/v2 frame reassembly, checksum validation, and MSP_DISPLAYPORT parsing
 - Standard-library OSD PNG font loading, validation, page splitting, and glyph preparation
 - Continuous UDP response listener with human-readable decoding
 
@@ -21,19 +22,21 @@ This repository also includes protocol documentation and a troubleshooting guide
 - Network path to the VRX (Ethernet RJ45 or USB Type-C network)
 - Host IP in a compatible subnet (see [Network](#network))
 
-No third-party packages are required. The UDP client and OSD PNG font pipeline both use the Python standard library only.
+No third-party packages are required. The UDP client, MSP parser, and OSD PNG font pipeline use the Python standard library only.
 
 ## Project layout
 
 ```text
 .
 ├── udp_vrx_client.py                 # CLI client and protocol helpers
+├── msp_osd.py                        # MSP v1/v2 and MSP_DISPLAYPORT parser
 ├── osd_png_font.py                   # Portable OSD PNG font loader and glyph cache
 ├── UART_Protocol_Packet_Summary.md   # Packet frame and command reference
 ├── VRX_Troubleshooting_Guide_EN_CN.md
 ├── startup.md                        # Quick start commands
 ├── tests/
 │   ├── test_udp_vrx_client.py
+│   ├── test_msp_osd.py
 │   └── test_osd_png_font.py
 └── README.md
 ```
@@ -194,6 +197,36 @@ finally:
     client.close()
 ```
 
+## MSP and MSP_DISPLAYPORT parsing
+
+`msp_osd.py` ports the parsing-only path described in
+[.md/MSP解析与OSD渲染说明.md](.md/MSP解析与OSD渲染说明.md). It provides:
+
+- stateful MSP v1/v2 frame reassembly across arbitrary UDP datagrams;
+- MSP v1 XOR and MSP v2 CRC-8/DVB-S2 validation;
+- structured frame, issue, and `MSP_DISPLAYPORT` command results;
+- standard DisplayPort subcommands and the device-specific `0x35` full-frame
+  format.
+
+The module does not open sockets, print results, maintain an OSD screen, load
+fonts, or render images. Callers feed it received bytes and consume the returned
+Python objects.
+
+```python
+from msp_osd import MspFrameReassembler, MspOsdParser
+
+reassembler = MspFrameReassembler()
+complete = reassembler.append(udp_datagram)
+if complete:
+    parsed, result = MspOsdParser.try_parse(complete)
+    if parsed:
+        frames = result.frames
+        display_port_commands = result.display_port_commands
+```
+
+Use `MspOsdParser.parse(data)` for strict parsing. It raises `MspParseError`
+when the byte stream contains any warning or error.
+
 ## OSD PNG font pipeline
 
 `osd_png_font.py` ports the non-rendering portion of the GroundConfiguration OSD font path described in [.md/OSD-PNG字体加载与切割说明.md](.md/OSD-PNG字体加载与切割说明.md):
@@ -210,9 +243,11 @@ The transparent WinForms/GDI+ drawing layer is intentionally not included, as th
 ```bash
 python -m unittest tests.test_udp_vrx_client -v
 python -m unittest tests.test_osd_png_font -v
+python -m unittest tests.test_msp_osd -v
+python -m unittest discover -s tests -v
 ```
 
-Tests cover framing, checksum validation, payload builders, PNG decoding, font-page splitting, pixel conversion, and glyph caching without requiring a live VRX.
+Tests cover VRX framing, MSP v1/v2 reassembly and validation, MSP_DISPLAYPORT decoding, PNG decoding, font-page splitting, pixel conversion, and glyph caching without requiring a live VRX.
 
 ## Troubleshooting
 
