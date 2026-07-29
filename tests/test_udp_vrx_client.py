@@ -76,6 +76,18 @@ class PacketTests(unittest.TestCase):
         self.assertEqual(decoded["power_index"], 5)
         self.assertEqual(decoded["settable_indices"], [0, 9])
 
+    def test_decode_unknown_payload_returns_raw_fields(self):
+        decoded = decode_payload(bytes.fromhex("02 01 00 00 00"))
+
+        self.assertEqual(
+            {
+                "type": "unknown",
+                "command_type": 0x02,
+                "data": bytes.fromhex("01 00 00 00"),
+            },
+            decoded,
+        )
+
 
 class CommandBuilderTests(unittest.TestCase):
     def setUp(self):

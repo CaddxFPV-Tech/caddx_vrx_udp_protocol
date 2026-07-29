@@ -426,6 +426,11 @@ def decode_payload(payload: bytes) -> dict[str, object]:
             "power_index": values[0],
             "settable_indices": settable_indices,
         }
+    return {
+        "type": "unknown",
+        "command_type": command_type,
+        "data": bytes(values),
+    }
 
 
 class UdpChannel:
