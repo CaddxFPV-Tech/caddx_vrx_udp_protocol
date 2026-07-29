@@ -12,6 +12,7 @@ This repository also includes protocol documentation and a troubleshooting guide
 - Wireless status query (RSSI, data rate, delay, connection state)
 - Power index set / get
 - Interactive keyboard control (Windows console)
+- Standard-library OSD PNG font loading, validation, page splitting, and glyph preparation
 - Continuous UDP response listener with human-readable decoding
 
 ## Requirements
@@ -20,18 +21,20 @@ This repository also includes protocol documentation and a troubleshooting guide
 - Network path to the VRX (Ethernet RJ45 or USB Type-C network)
 - Host IP in a compatible subnet (see [Network](#network))
 
-No third-party packages are required for the client itself. The unit tests use the standard library only.
+No third-party packages are required. The UDP client and OSD PNG font pipeline both use the Python standard library only.
 
 ## Project layout
 
 ```text
 .
 ├── udp_vrx_client.py                 # CLI client and protocol helpers
+├── osd_png_font.py                   # Portable OSD PNG font loader and glyph cache
 ├── UART_Protocol_Packet_Summary.md   # Packet frame and command reference
 ├── VRX_Troubleshooting_Guide_EN_CN.md
 ├── startup.md                        # Quick start commands
 ├── tests/
-│   └── test_udp_vrx_client.py
+│   ├── test_udp_vrx_client.py
+│   └── test_osd_png_font.py
 └── README.md
 ```
 
@@ -191,13 +194,25 @@ finally:
     client.close()
 ```
 
+## OSD PNG font pipeline
+
+`osd_png_font.py` ports the non-rendering portion of the GroundConfiguration OSD font path described in [.md/OSD-PNG字体加载与切割说明.md](.md/OSD-PNG字体加载与切割说明.md):
+
+- infer character dimensions from the filename and PNG dimensions;
+- decode PNG pixels to row-major RGBA bytes without Pillow;
+- validate and split up to 16 pages of 256 glyphs;
+- convert individual glyphs to premultiplied BGRA lazily through `OsdGlyphCache`.
+
+The transparent WinForms/GDI+ drawing layer is intentionally not included, as this project does not need OSD drawing.
+
 ## Tests
 
 ```bash
 python -m unittest tests.test_udp_vrx_client -v
+python -m unittest tests.test_osd_png_font -v
 ```
 
-Tests cover framing, checksum validation, payload builders, and decoding without requiring a live VRX.
+Tests cover framing, checksum validation, payload builders, PNG decoding, font-page splitting, pixel conversion, and glyph caching without requiring a live VRX.
 
 ## Troubleshooting
 
