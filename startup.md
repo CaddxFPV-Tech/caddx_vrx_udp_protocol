@@ -49,6 +49,29 @@ Probe and listen without sending the OSD mode-switch packet:
 python udp_vrx_client.py osd --no-mode-switch
 ```
 
+## Real USB-C Device Verification
+
+For the real VRX at `192.168.3.102`, run this command from the repository
+folder:
+
+```powershell
+python udp_vrx_client.py --profile usb-c osd
+```
+
+The command performs the following sequence:
+
+1. Start Ctrl UDP `192.168.3.102:9001`;
+2. Start OSD UDP `192.168.3.102:9200`;
+3. Send the OSD mode-switch packet through Ctrl UDP;
+4. Wait 500 ms;
+5. Send `11 12 13 14` through OSD UDP;
+6. Listen to both channels until `Ctrl+C`.
+
+A valid Ctrl response is printed as a decoded VRX frame. MSP data is printed
+only after a complete MSP v1/v2 frame reaches UDP 9200. If the output remains
+`OSD=No rec`, the Ctrl channel is responding but the device has not sent OSD
+UDP data to the local listener.
+
 ## Passthrough Mode Switch
 
 Send only a mode-switch packet through Ctrl UDP 9001, then listen for Ctrl

@@ -81,6 +81,19 @@ python udp_vrx_client.py osd
 
 Stop continuous listening with `Ctrl+C`.
 
+### Real USB-C device validation
+
+For a VRX connected through the USB-C network profile, run:
+
+```powershell
+python udp_vrx_client.py --profile usb-c osd
+```
+
+This targets `192.168.3.102`, starts Ctrl UDP `9001` and OSD UDP `9200`,
+sends the OSD mode-switch frame, waits 500 ms, sends probe bytes `11 12 13 14`,
+and then prints both Ctrl responses and parsed MSP traffic. Press `Ctrl+C` to
+close both sockets.
+
 ## CLI usage
 
 ```text
