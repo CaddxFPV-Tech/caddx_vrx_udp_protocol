@@ -3,7 +3,7 @@ from contextlib import redirect_stdout
 from io import StringIO
 from unittest.mock import patch
 
-from udp_vrx_client import (
+from udp_vrx_max_client import (
     OSD_PROBE_BYTES,
     DeviceConnectionProfile,
     DualUdpVrxSession,
@@ -147,7 +147,7 @@ class CommandBuilderTests(unittest.TestCase):
 
 class MainTests(unittest.TestCase):
     def test_osd_operation_uses_resolved_profile_and_mode_switch_option(self):
-        with patch("udp_vrx_client.DualUdpVrxSession") as session_type:
+        with patch("udp_vrx_max_client.DualUdpVrxSession") as session_type:
             result = main(["--profile", "usb-c", "osd", "--no-mode-switch"])
 
         self.assertEqual(0, result)
@@ -197,7 +197,7 @@ class FakeSocket:
 
 class UdpClientTests(unittest.TestCase):
     def test_send_uses_configured_destination(self):
-        from udp_vrx_client import UdpVrxClient
+        from udp_vrx_max_client import UdpVrxClient
 
         fake_socket = FakeSocket()
         client = UdpVrxClient("192.0.2.5", 4567, sock=fake_socket)
@@ -348,10 +348,10 @@ class DualUdpVrxSessionTests(unittest.TestCase):
                     ),
                 ),
                 ("sleep", 0.5),
-                ("send", "osd", bytes.fromhex("11 12 13 14")),
+                ("send", "osd", bytes.fromhex("31 32 33 34")),
             ],
         )
-        self.assertEqual(bytes.fromhex("11 12 13 14"), OSD_PROBE_BYTES)
+        self.assertEqual(bytes.fromhex("31 32 33 34"), OSD_PROBE_BYTES)
 
     def test_start_can_skip_mode_switch_without_waiting(self):
         session, _control, _osd, events, _output = self.make_session()
@@ -363,7 +363,7 @@ class DualUdpVrxSessionTests(unittest.TestCase):
             [
                 ("start", "ctrl"),
                 ("start", "osd"),
-                ("send", "osd", bytes.fromhex("11 12 13 14")),
+                ("send", "osd", bytes.fromhex("31 32 33 34")),
             ],
         )
 

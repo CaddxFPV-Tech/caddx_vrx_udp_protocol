@@ -708,7 +708,6 @@ SmoothingMode.None
 5. **像素字体缩放应继续使用最近邻插值。** 更换为默认或高质量插值会使边缘模糊。
 6. **OSD 的显示依赖字体已加载。** `EnsureOsdFontLoaded()` 以 `Fonts[0] != null` 判断字体是否可用；未加载时会拒绝 MSP OSD 渲染。
 7. **普通 UI TTF 字体与 OSD PNG 字库独立维护。** 修改 `GdJsonSettingsStore` 的私有字体加载逻辑不会影响本文链路。
-
 ---
 
 

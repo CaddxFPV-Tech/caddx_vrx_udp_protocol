@@ -5,7 +5,7 @@
             "name": "status",
             "type": "debugpy",
             "request": "launch",
-            "program": "${workspaceFolder}/udp_vrx_client.py",
+            "program": "${workspaceFolder}/udp_vrx_max_client.py",
             "console": "integratedTerminal",
             "cwd": "${workspaceFolder}",
             "args": [
@@ -17,7 +17,7 @@
             "name": "get-frequency",
             "type": "debugpy",
             "request": "launch",
-            "program": "${workspaceFolder}/udp_vrx_client.py",
+            "program": "${workspaceFolder}/udp_vrx_max_client.py",
             "console": "integratedTerminal",
             "cwd": "${workspaceFolder}",
             "args": [
@@ -29,7 +29,7 @@
             "name": "keyboard",
             "type": "debugpy",
             "request": "launch",
-            "program": "${workspaceFolder}/udp_vrx_client.py",
+            "program": "${workspaceFolder}/udp_vrx_max_client.py",
             "console": "integratedTerminal",
             "cwd": "${workspaceFolder}",
             "args": [
@@ -41,7 +41,7 @@
             "name": "osd",
             "type": "debugpy",
             "request": "launch",
-            "program": "${workspaceFolder}/udp_vrx_client.py",
+            "program": "${workspaceFolder}/udp_vrx_max_client.py",
             "console": "integratedTerminal",
             "cwd": "${workspaceFolder}",
             "args": [

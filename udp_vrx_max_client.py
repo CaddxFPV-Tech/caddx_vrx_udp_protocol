@@ -1,4 +1,4 @@
-"""Ctrl/OSD UDP command-line client for the Ascent VRX and MSP protocols."""
+"""Ctrl/OSD UDP command-line client for the 'Ascent VRX Max' and MSP protocols."""
 
 from __future__ import annotations
 

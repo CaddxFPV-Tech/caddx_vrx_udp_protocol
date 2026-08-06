@@ -1,3 +1,220 @@
+# Description of Ctrl and OSD UDP Channels
+
+This document describes the responsibilities, startup methods, and collaborative relationship of two UDP channels between GroundConfiguration and VRX devices:
+
+- **Ctrl UDP: 9001**, used for device control, configuration, and mode switching;
+- **OSD UDP: 9200**, used to receive MSP DisplayPort OSD data returned by the device.
+
+The default connection parameters for the device are defined by `DeviceConnectionProfileCatalog`:
+
+| Connection Type | Device IP | Ctrl UDP | OSD UDP |
+| --- | --- | ---: | ---: |
+| RJ45 | `192.168.1.100` | `9001` | `9200` |
+| USB-C | `192.168.3.102` | `9001` | `9200` |
+
+Ports should not be hard-coded scatteredly within UI events; they should be accessed via `CtrlPort` and `OSDPort` of the `DeviceConnectionProfile`.
+
+---
+
+## 1. Ctrl UDP: 9001
+
+### 1.1 Responsibilities
+
+9001 is the main channel for GroundConfiguration to send control and configuration commands to the VRX device, specifically including:
+
+- Remote control button or menu commands;
+- Frequency, status, and power queries for wireless video transmission;
+- Frequency and power settings for wireless video transmission;
+- CRSF passthrough mode switching;
+- OSD output mode switching.
+
+This channel is managed by the `controlTransport` held by `VrxDeviceSession`. After the Presenter calls `StartDeviceSession(profile)`, it ultimately executes:
+
+```csharp
+controlTransport.Start(profile.UDPIp, profile.CtrlPort);
+```
+
+Therefore, it will connect to the device's `IP:9001` by default.
+
+### 1.2 Sending Control Commands
+
+Remote control commands are constructed by `VrxCommandPacketFactory.Build()` and sent via the control channel:
+
+```text
+MainPresenter.SendRemoteCommand
+  → VrxDeviceSession.SendRemoteCommand
+  → VrxCommandPacketFactory.Build
+  → controlTransport.Send
+  → Device UDP:9001
+```
+
+Protocol commands for wireless video transmission are constructed by `AscentVrxProtocol`, for example:
+
+- `BuildGetFrequency()`;
+- `BuildGetWirelessStatus()`;
+- `BuildGetPowerIndex()`;
+- `BuildSetFrequency(...)`;
+- `BuildSetPowerIndex(...)`.
+
+### 1.3 Mode Switching
+
+9001 is also responsible for requesting the device to change its passthrough/output mode:
+
+| Call | Sent Content | Purpose |
+| --- | --- | --- |
+| `SendCrsfModeSwitch()` | CRSF mode switch packet | Request the device to enter CRSF passthrough mode. |
+| `SendOSDModeSwitch()` | OSD mode switch packet | Request the device to enter OSD output mode, causing it to output MSP OSD data to 9200. |
+
+The call path is as follows:
+
+```text
+MainPresenter.SendOSDModeSwitch
+  → VrxDeviceSession.SendOSDModeSwitch
+  → VrxPacketBuilder.BuildSetModePacket(PassthroughMode.OSD)
+  → Ctrl UDP:9001
+```
+
+Currently, `VrxDeviceSession.Start()` only starts the 9001 control channel; the code for automatically sending CRSF/OSD mode switches has been commented out. Therefore, the UI or Presenter needs to explicitly call `SendCrsfModeSwitch()` or `SendOSDModeSwitch()`.
+
+### 1.4 Receiving Device Response Packets
+
+The control channel also receives data returned by the device. `VrxDeviceSession` subscribes to `controlTransport.DataReceived`, and upon receiving data:
+
+1. Logs the source endpoint, length, and hexadecimal content;
+2. Attempts to parse it according to the VRX frame format using `AscentVrxProtocol.TryParseFrame()`;
+3. If parsing succeeds, logs the direction, wireless command type, and payload;
+4. If parsing fails, only logs the raw data without interrupting the UDP channel.
+
+The VRX control frame format differs from MSP; its typical boundaries are:
+
+```text
+FE EF ... 0D 0A
+```
+
+Therefore, response packets from 9001 cannot be directly handed over to the MSP OSD parser.
+
+---
+
+## 2. OSD UDP: 9200
+
+### 2.1 Responsibilities
+
+9200 is an OSD data channel independent of the control channel, primarily used for:
+
+- Receiving MSP v1/v2 frames returned by the device;
+- Parsing OSD character data from `MSP_DISPLAYPORT` (command `0xB6`);
+- Displaying the parsed results on a transparent GDI+ OSD layer above the RTSP video;
+- Sending raw UDP bytes to the device in debugging scenarios.
+
+This channel is managed by the `osdTransport` held by `MainPresenter`, and does not belong to the control/CRSF dual channel of `VrxDeviceSession`.
+
+### 2.2 Startup Process
+
+Calling `MainPresenter.StartOsdChannel(ip, port)` will:
+
+1. Start `osdTransport`;
+2. Send probe bytes `24 4D 53 50`, which is the ASCII text `$MSP`, to the device;
+3. Pass the UDP receive event to `MainFrm` via `IMainView.HandleOsdDataReceived()`.
+
+Core logic:
+
+```csharp
+osdTransport.Start(ip, port);
+osdTransport.Send(new byte[] { 0x24, 0x4D, 0x53, 0x50 });
+```
+
+Data flow after startup:
+
+```text
+Device UDP:9200
+  → osdTransport.DataReceived
+  → MainPresenter
+  → IMainView.HandleOsdDataReceived
+  → MainFrm.HandleOsdDataReceived
+```
+
+### 2.3 OSD Data Reception and Rendering
+
+Upon receiving UDP data, `MainFrm.HandleOsdDataReceived()`:
+
+1. Updates the arrival time of the last OSD data;
+2. Switches to the UI thread, updates the status bar to show the source port, and displays it in green;
+3. If the transparent OSD renderer is assembled, passes the data to `MspFrameReassembler`;
+4. The reassembler only outputs complete MSP frames; fragmented frames across UDP datagrams are retained to wait for subsequent data;
+5. `MspOsdParser` parses MSP v1/v2 and verifies XOR or CRC-8;
+6. `MspDisplayPortDecoder` applies DisplayPort commands to the OSD state;
+7. Upon receiving `DRAW_SCREEN` or an implicit commit from the device's extended complete frame, generates a snapshot and passes it to `GdiOsdOverlayRenderer`.
+
+```text
+OSD UDP:9200
+  → MspFrameReassembler
+  → MspOsdParser
+  → MspDisplayPortDecoder
+  → OsdOverlaySnapshot
+  → GdiOsdOverlayRenderer
+  → Transparent OSD Layer
+```
+
+For detailed MSP frame formats, DisplayPort subcommands, and parsing error handling, see [MSP Parsing and OSD Rendering Description.md](MSP解析与OSD渲染说明.md).
+
+### 2.4 Channel Status and Timeout
+
+The OSD data watchdog operates independently of the UDP receive loop:
+
+- When data is received, the status bar shows `OSD=<source port>` and is marked in green;
+- If no data is received for approximately 1 second:
+  - If the 9200 channel is still running, it shows `OSD=No rec`;
+  - If the channel is not running, it shows `OSD=disconnect`;
+- The watchdog checks every 500 ms.
+
+This indicates that "UDP channel started" and "device actually outputting OSD" are two different states.
+
+### 2.5 Raw Data Transmission
+
+`MainPresenter.SendOsdData(byte[] data)` can send raw bytes to the OSD channel. This interface is used exclusively for debugging or protocol verification; the normal OSD display process relies primarily on the device returning MSP DisplayPort data to 9200.
+
+---
+
+## 3. Collaboration Relationship of the Two Ports
+
+The two channels have a clear division of labor:
+
+```text
+Ctrl UDP:9001
+  ├─ Send control, query, and configuration commands
+  ├─ Send CRSF or OSD mode switching commands
+  └─ Receive and log VRX control protocol response packets
+
+OSD UDP:9200
+  ├─ Receive MSP DisplayPort OSD data
+  ├─ Reassemble, parse, and verify MSP frames
+  └─ Update the transparent OSD layer above the RTSP video
+```
+
+Typical OSD workflow:
+
+```text
+1. Start Ctrl UDP:9001
+2. Start OSD UDP:9200
+3. Send OSD mode switching command via Ctrl UDP:9001
+4. Device starts returning MSP DisplayPort data to OSD UDP:9200
+5. Application parses data and updates the transparent OSD layer
+```
+
+In short:
+
+> **9001 is responsible for commanding the device to enter or change its working state; 9200 is responsible for receiving the OSD content output by the device.**
+
+---
+
+
+
+
+
+
+
+
+
 # Ctrl 与 OSD UDP 通道说明
 
 本文说明 GroundConfiguration 与 VRX 设备之间两个 UDP 通道的职责、启动方式和协作关系：
@@ -197,6 +414,8 @@ OSD UDP:9200
 1. 启动 Ctrl UDP:9001
 2. 启动 OSD UDP:9200
 3. 通过 Ctrl UDP:9001 发送 OSD 模式切换命令
+4. 等待500ms，
+5. 向 OSD UDP:9200 发送 '0x31 0x32 0x33 0x34'
 4. 设备开始向 OSD UDP:9200 回传 MSP DisplayPort 数据
 5. 应用解析数据并更新透明 OSD 图层
 ```
@@ -207,13 +426,3 @@ OSD UDP:9200
 
 ---
 
-## 4. 关键源码索引
-
-| 目标 | 文件 |
-| --- | --- |
-| 设备 IP、9001、9200 默认 profile | [DeviceConnectionProfileCatalog.cs](GroundConfiguration/04_Configuration/DeviceConnectionProfileCatalog.cs) |
-| profile 中控制、CRSF、OSD 端口定义 | [DeviceConnectionProfile.cs](GroundConfiguration/04_Configuration/DeviceConnectionProfile.cs) |
-| 9001 控制通道、命令发送、回包日志、模式切换 | [VrxDeviceSession.cs](GroundConfiguration/05_Device/VrxDeviceSession.cs) |
-| OSD 通道启动、探测包、接收回调与重启 | [MainPresenter.cs](GroundConfiguration/03_Presentation/MainPresenter.cs) |
-| OSD UDP 数据接收、重组和渲染入口 | [MainFrm.cs](GroundConfiguration/00_View/MainFrm.cs) |
-| MSP 帧重组、解析和 DisplayPort 解码 | [MSP解析与OSD渲染说明.md](MSP解析与OSD渲染说明.md) |

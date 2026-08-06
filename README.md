@@ -1,8 +1,9 @@
-﻿# Ascent VRX UDP Protocol Client
+﻿# Ascent VRX Max UDP Protocol Client
 
-Python UDP client for the **Ascent VRX** binary frame protocol. It supports the Ctrl UDP control channel, the independent OSD UDP channel, MSP frame diagnostics, one-shot CLI commands, and interactive keyboard input.
+## Note: This UDP protocol is only applicable to the Ascent VRX Max!
+Python UDP client for the **Ascent VRX Max** binary frame protocol. It supports the Ctrl UDP control channel, the independent OSD UDP channel, MSP frame diagnostics, one-shot CLI commands, and interactive keyboard input.
 
-This repository also includes protocol documentation and a troubleshooting guide for host–VRX communication over UDP.
+This repository also includes protocol documentation and a troubleshooting guide for host–VRX-Max communication over UDP.
 
 ## Features
 
@@ -30,12 +31,15 @@ No third-party packages are required. The UDP client, MSP parser, and OSD PNG fo
 
 ```text
 .
-├── udp_vrx_client.py                 # CLI client and protocol helpers
+├── udp_vrx_max_client.py                 # CLI client and protocol helpers
 ├── msp_osd.py                        # MSP v1/v2 and MSP_DISPLAYPORT parser
 ├── osd_png_font.py                   # Portable OSD PNG font loader and glyph cache
-├── UART_Protocol_Packet_Summary.md   # Packet frame and command reference
-├── VRX_Troubleshooting_Guide_EN_CN.md
-├── startup.md                        # Quick start commands
+├── UserManuals/
+│   ├── Description of Ctrl and OSD UDP Channels.md
+│   ├── MSP Parsing and OSD Rendering Description.md
+│   ├── OSD PNG Font Loading and Splitting Guide.md
+│   ├── UART_Protocol_Packet_Summary.md
+│   └── VRX_Troubleshooting_Guide_EN_CN.md
 ├── tests/
 │   ├── test_udp_vrx_client.py
 │   ├── test_msp_osd.py
@@ -57,8 +61,8 @@ The `rj45` profile is the default. Ctrl and OSD use independent sockets and loca
 Override the selected profile when needed:
 
 ```bash
-python udp_vrx_client.py --profile usb-c status
-python udp_vrx_client.py --host 192.168.1.50 --ctrl-port 9001 --osd-port 9200 osd
+python udp_vrx_max_client.py --profile usb-c status
+python udp_vrx_max_client.py --host 192.168.1.50 --ctrl-port 9001 --osd-port 9200 osd
 ```
 
 The legacy `--port` option remains an alias for `--ctrl-port`.
@@ -67,16 +71,16 @@ The legacy `--port` option remains an alias for `--ctrl-port`.
 
 ```bash
 # Show help
-python udp_vrx_client.py
+python udp_vrx_max_client.py
 
 # Wireless status (send request, then listen for replies)
-python udp_vrx_client.py status
+python udp_vrx_max_client.py status
 
 # Interactive keyboard control (Windows; press Q to quit)
-python udp_vrx_client.py keyboard
+python udp_vrx_max_client.py keyboard
 
 # Start Ctrl 9001 and OSD 9200, switch to OSD mode, and print MSP traffic
-python udp_vrx_client.py osd
+python udp_vrx_max_client.py osd
 ```
 
 Stop continuous listening with `Ctrl+C`.
@@ -86,18 +90,18 @@ Stop continuous listening with `Ctrl+C`.
 For a VRX connected through the USB-C network profile, run:
 
 ```powershell
-python udp_vrx_client.py --profile usb-c osd
+python udp_vrx_max_client.py --profile usb-c osd
 ```
 
 This targets `192.168.3.102`, starts Ctrl UDP `9001` and OSD UDP `9200`,
-sends the OSD mode-switch frame, waits 500 ms, sends probe bytes `11 12 13 14`,
+sends the OSD mode-switch frame, waits 500 ms, sends probe bytes `31 32 33 34`,
 and then prints both Ctrl responses and parsed MSP traffic. Press `Ctrl+C` to
 close both sockets.
 
 ## CLI usage
 
 ```text
-python udp_vrx_client.py [--profile {rj45,usb-c}] [--host HOST] [--ctrl-port PORT] [--osd-port PORT] <operation> ...
+python udp_vrx_max_client.py [--profile {rj45,usb-c}] [--host HOST] [--ctrl-port PORT] [--osd-port PORT] <operation> ...
 ```
 
 ### Operations
@@ -122,38 +126,38 @@ python udp_vrx_client.py [--profile {rj45,usb-c}] [--host HOST] [--ctrl-port POR
 
 ```bash
 # Simulate Confirm
-python udp_vrx_client.py key confirm
+python udp_vrx_max_client.py key confirm
 
 # Set frequency: band B, channel 12, hopping on
-python udp_vrx_client.py set-frequency --band B --channel 12 --hop
+python udp_vrx_max_client.py set-frequency --band B --channel 12 --hop
 
 # Read frequency / power
-python udp_vrx_client.py get-frequency
-python udp_vrx_client.py get-power
+python udp_vrx_max_client.py get-frequency
+python udp_vrx_max_client.py get-power
 
 # Set power index 5
-python udp_vrx_client.py set-power 5
+python udp_vrx_max_client.py set-power 5
 
 # Switch the device to OSD mode on Ctrl UDP
-python udp_vrx_client.py set-mode osd
+python udp_vrx_max_client.py set-mode osd
 
 # Run the complete dual-channel OSD diagnostic flow
-python udp_vrx_client.py osd
+python udp_vrx_max_client.py osd
 
 # Use the USB-C profile
-python udp_vrx_client.py --profile usb-c osd
+python udp_vrx_max_client.py --profile usb-c osd
 
 # Listen/probe without sending the OSD mode-switch packet
-python udp_vrx_client.py osd --no-mode-switch
+python udp_vrx_max_client.py osd --no-mode-switch
 
 # Point at another endpoint
-python udp_vrx_client.py --host 192.168.1.50 --ctrl-port 9001 status
+python udp_vrx_max_client.py --host 192.168.1.50 --ctrl-port 9001 status
 ```
 
 ### Keyboard mode (Windows)
 
 ```bash
-python udp_vrx_client.py keyboard
+python udp_vrx_max_client.py keyboard
 ```
 
 | Input | Action |
@@ -162,7 +166,7 @@ python udp_vrx_client.py keyboard
 | `S` / `↓` | Down |
 | `A` / `←` | Left |
 | `D` / `→` | Right |
-| `E` / `Enter` | Confirm |
+| `E`/`Enter` | Confirm |
 | `Backspace` | Back |
 | `P` | Pairing |
 | `U` | Upgrade |
@@ -201,7 +205,7 @@ The OSD mode payload is `02 05 00 00 00`, producing this Ctrl frame:
 FE EF 23 00 05 02 05 00 00 00 00 07 0D 0A
 ```
 
-Full packing / unpacking rules, key tables, and field layouts: [UART_Protocol_Packet_Summary.md](UART_Protocol_Packet_Summary.md).
+Full packing / unpacking rules, key tables, and field layouts: [UserManuals/UART_Protocol_Packet_Summary.md](UserManuals/UART_Protocol_Packet_Summary.md).
 
 ### Notes
 
@@ -210,10 +214,10 @@ Full packing / unpacking rules, key tables, and field layouts: [UART_Protocol_Pa
 
 ## Library usage
 
-Import helpers from `udp_vrx_client` in your own scripts:
+Import helpers from `udp_vrx_max_client` in your own scripts:
 
 ```python
-from udp_vrx_client import (
+from udp_vrx_max_client import (
     UdpVrxClient,
     WRITE_COMMAND,
     assemble_packet,
@@ -235,7 +239,7 @@ finally:
 ## MSP and MSP_DISPLAYPORT parsing
 
 `msp_osd.py` ports the parsing-only path described in
-[.md/MSP解析与OSD渲染说明.md](.md/MSP解析与OSD渲染说明.md). It provides:
+[UserManuals/MSP Parsing and OSD Rendering Description.md](UserManuals/MSP%20Parsing%20and%20OSD%20Rendering%20Description.md). It provides:
 
 - stateful MSP v1/v2 frame reassembly across arbitrary UDP datagrams;
 - MSP v1 XOR and MSP v2 CRC-8/DVB-S2 validation;
@@ -254,7 +258,7 @@ The `osd` startup order is fixed:
 2. start OSD UDP 9200;
 3. send the OSD mode-switch frame on Ctrl;
 4. wait 500 ms;
-5. send probe bytes `11 12 13 14` on OSD;
+5. send probe bytes `31 32 33 34` on OSD;
 6. monitor both channels until `Ctrl+C`.
 
 ```python
@@ -274,7 +278,7 @@ when the byte stream contains any warning or error.
 
 ## OSD PNG font pipeline
 
-`osd_png_font.py` ports the non-rendering portion of the GroundConfiguration OSD font path described in [.md/OSD-PNG字体加载与切割说明.md](.md/OSD-PNG字体加载与切割说明.md):
+`osd_png_font.py` ports the non-rendering portion of the GroundConfiguration OSD font path described in [UserManuals/OSD PNG Font Loading and Splitting Guide.md](UserManuals/OSD%20PNG%20Font%20Loading%20and%20Splitting%20Guide.md):
 
 - infer character dimensions from the filename and PNG dimensions;
 - decode PNG pixels to row-major RGBA bytes without Pillow;
@@ -303,12 +307,15 @@ Common issues:
 3. **Wrong endpoint** — match host/port to Ethernet vs USB-network mode.
 4. **Session drops after Force 720p60** — wait for reboot, then reconnect.
 
-Details (EN + CN): [VRX_Troubleshooting_Guide_EN_CN.md](VRX_Troubleshooting_Guide_EN_CN.md).
+Details (EN + CN): [UserManuals/VRX_Troubleshooting_Guide_EN_CN.md](UserManuals/VRX_Troubleshooting_Guide_EN_CN.md).
 
 ## Related documents
 
-- [UART_Protocol_Packet_Summary.md](UART_Protocol_Packet_Summary.md) — protocol specification summary
-- [VRX_Troubleshooting_Guide_EN_CN.md](VRX_Troubleshooting_Guide_EN_CN.md) — communication troubleshooting
+- [UserManuals/UART_Protocol_Packet_Summary.md](UserManuals/UART_Protocol_Packet_Summary.md) — protocol specification summary
+- [UserManuals/VRX_Troubleshooting_Guide_EN_CN.md](UserManuals/VRX_Troubleshooting_Guide_EN_CN.md) — communication troubleshooting
+- [UserManuals/Description of Ctrl and OSD UDP Channels.md](UserManuals/Description%20of%20Ctrl%20and%20OSD%20UDP%20Channels.md) — Ctrl and OSD UDP channel behavior
+- [UserManuals/MSP Parsing and OSD Rendering Description.md](UserManuals/MSP%20Parsing%20and%20OSD%20Rendering%20Description.md) — MSP and OSD parsing reference
+- [UserManuals/OSD PNG Font Loading and Splitting Guide.md](UserManuals/OSD%20PNG%20Font%20Loading%20and%20Splitting%20Guide.md) — OSD PNG font pipeline reference
 - [startup.md](startup.md) — short launch recipes
 
 ## License
